@@ -171,7 +171,7 @@ Explicația lui Sergiu; MoySklad are deja logica ei, iar site-ul o oglindește.
 - [ ] ⚠️ URGENT (SEO): URL-uri — păstrăm cele vechi 1:1 sau curățăm + redirect 301 (pentru aria I)
 - [ ] Meniul principal — lista categoriilor e notată mai sus (21.11.2026); rămân de explicat conținutul fiecăreia și rolul „Produse” (toate produsele sau categorie separată)
 - [ ] Canalele de comunicare (lista de 13 confirmată 23.11.2026): fiecare canal + metodele de gestiune se discută la ajungere
-- [ ] Mapele MoySklad oglindite și corecturile de categorie; marcajul „la comandă” și „obligatoriu” în MoySklad
+- [ ] Corecturile de nume / grupare mapă → categorie și marcajul „la comandă” în MoySklad (mapele alese: 30.11.2026, vezi „Decizii pas 3”; „obligatoriu” e pe site, 25.11.2026)
 - [ ] Alinierea caietului, sec. 4 (rezervarea stocului la plată / la confirmarea comenzii)
 - [ ] Depozitul separat de poze (23.11.2026): structură, poze generate, sincronizare cu MoySklad — pasul 3
 - [ ] Nivelul vizual al compoziției la lansare (listă / schemă / AI)
@@ -271,5 +271,13 @@ Sursa: caiet secț. 2, 7, 11, 14 și aria A–B din acest capitol. 💡 = propus
 - 🔧 **Pasul 2 (schema DB): scris, rulat în producție, testat adversarial.** Trecerea 1 a echipei roșii: 8 defecte reparate. Trecerea 2: 2 🟠 + 6 🟡 noi, **deschise** → migrare de reparație înainte de pasul 5 (nimic din aplicație nu folosește încă tabelele). Fără 🛡. Detalii: `docs/teste/pas-2-schema-gama.md`.
 - ❓ De decis (Sergiu): alinierea statusurilor comenzii; propunerea e în `03-bugs-lectii.md` (nu schimbă nimic în DB).
 - Înainte de pasul 5: migrarea de reparație pentru R1–R7 (teste/pas-2-schema-gama.md) + a treia trecere.
-- Următorul pas: **pasul 3, sync MoySklad read-only (Opus)** — cere de la Sergiu: tokenul API (din „Secrete Super Admin”, doar la cerere), lista mapelor cu care lucrăm și maparea depozitelor.
+- Următorul pas: **pasul 3, sync MoySklad read-only (Opus)** — cere de la Sergiu: tokenul API, lista mapelor cu care lucrăm și maparea depozitelor. ✅ Primite 30.11.2026 (vezi „Decizii pas 3” mai jos); tokenul nu mai e în „Secrete Super Admin”, ci în variabilele Vercel.
 - Modele: pasul 3 cere Opus (integrare MoySklad); alinierea statusurilor, ESLint rămas și pagina de catalog (pasul 4) merg pe Sonnet.
+
+## Decizii pas 3 — sync MoySklad (30.11.2026)
+- ✅ **Mape sincronizate (3 de nivel superior):** „Articole Sarbatori/Produse”, „Baloane cu heliu, Produse, Servicii” (o singură mapă, cu acest nume) și „Decor”. Se identifică după `id`, iar subarborele se citește **recursiv, live**: structura încă se schimbă, deci subfolderele nu se fixează în cod. Nu se sincronizează: Propuneri, Livrarea/Montare/Demontare, Materie Prima, Poze - Hartie Foto, Utilaj.
+- 📝 Instantaneu 30.11.2026 (informativ): Articole Sarbatori/Produse → Cutii Surprize · Baloane cu heliu… → Baloane cu Heliu, Baloane Latex/Folie Client, Baloane pe jos, Bubbles, Cifre, Flori din Baloane, Folie, Fundite/Nitze, Gender Party Accesorii, Gruzic, Piniata, Ploita\Nite, Rafie Baloane, Texte (unele cu încă un nivel dedesubt, neparcurs) · Decor → Baloane Speciale Decor, Cifre/Figurine pe Baza, Corporativ, Cumatrii etc., Gradinita, Materiale Chirie.
+- ✅ **Depozite pentru stoc:** Depozit Atelier, Depozit Decor, Depozit Oficiu. `I-PrintSmart.com` exclus. Depozitele nu au cod sau adresă → se identifică după `id`.
+- ✅ **Stoc afișat = disponibil** (Остатки: stock minus reserve), adunat pe cele 3 depozite. Compoziție (Комплект): minimul pe componente din (disponibil ÷ cantitate în rețetă), rotunjit în jos; compoziție editată de client: se verifică fiecare element ales. Heliul e produs cu stoc în MoySklad (confirmat 30.11.2026), deci nu cere regulă separată.
+- ❓ De verificat pe date reale, în branch-ul de test: ce întoarce raportul Остатки pentru un Комплект (stoc propriu sau calculat din componente).
+- ✅ **Token MoySklad: unul singur per utilizator** — generarea unui token nou îl invalidează pe cel vechi (30.11.2026: a oprit temporar „Comenzi materiale”; reparat prin actualizarea tokenului peste tot). Tokenul e partajat cu „Comenzi materiale”; nu se regenerează fără actualizare peste tot. Stă în variabile de mediu `MOYSKLAD_TOKEN` și `MOYSKLAD_BASE_URL` (Vercel: Production + Preview; GitHub Secrets la apariția workflow-urilor), nu în Drive și nu în repo.
