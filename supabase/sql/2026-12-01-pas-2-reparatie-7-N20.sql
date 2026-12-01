@@ -5,7 +5,7 @@
 --     SECURITY DEFINER comanda_inghetata o apela ca proprietar. Reparație: nimeni nu creează în public + to_jsonb calificat.
 -- D4: o comandă înghețată își lăsa liber numărul, emailul clientului, user_id, created_at, moneda; payment_status putea
 --     reveni din 'paid'. Rămân libere (decizie Sergiu 01.12.2026, de confirmat): nume/telefon/adresă/livrare, ms_order_id, status.
--- D7: anon/authenticated nu au nevoie de UPDATE/DELETE/TRUNCATE/REFERENCES pe orders (RLS le refuză oricum, dar TRUNCATE
+-- D7 (+D7b, D4b): anon/authenticated nu au nevoie de UPDATE/DELETE/TRUNCATE/REFERENCES pe orders (RLS le refuză oricum, dar TRUNCATE
 --     și LOCK nu trec prin RLS). TRUNCATE scos de la anon/authenticated/service_role pe toate tabelele din public.
 begin;
 
@@ -80,7 +80,8 @@ begin
     if new.total_amount is distinct from old.total_amount then
       raise exception 'Totalul comenzii e înghețat după confirmare.' using errcode = 'P0001';
     end if;
-    if new.order_number is distinct from old.order_number
+    if new.id is distinct from old.id
+       or new.order_number is distinct from old.order_number
        or new.customer_email is distinct from old.customer_email
        or new.user_id is distinct from old.user_id
        or new.created_at is distinct from old.created_at
@@ -113,6 +114,44 @@ begin
 end $$;
 alter default privileges in schema public revoke truncate on tables from anon, authenticated, service_role;
 -- În Supabase, tabelele se creează și ca supabase_admin: rulează aceeași comandă cu „for role supabase_admin” (verificare cerută la rulare).
+
+-- D4b (trecerea 2 independentă, #2): o comandă plătită e înghețată chiar dacă statusul e încă „new” și nu e rezervată
+create or replace function public.comanda_e_inghetata(p_order_id uuid)
+returns boolean
+language plpgsql
+set search_path = public, pg_temp
+as $$
+begin
+  return exists (select 1 from public.orders o
+                  where o.id = p_order_id
+                    and (coalesce(o.status, 'new') <> 'new'
+                         or o.stock_reservation <> 'nerezervat'
+                         or o.payment_status = 'paid'))
+      or exists (select 1 from public.order_status_history h where h.order_id = p_order_id);
+end;
+$$;
+
+-- D7b (trecerea 2 independentă, #1): LOCK TABLE ACCESS EXCLUSIVE cere UPDATE/DELETE/TRUNCATE; RLS nu-l oprește.
+-- Se scot UPDATE/DELETE/REFERENCES de la anon/authenticated pe tabelele cu RLS activ la care NICIO politică nu le dă
+-- acel drept (cmd UPDATE/DELETE/ALL pentru rolul respectiv sau PUBLIC). Tabelele fără RLS nu se ating (grant-urile sunt singura apărare).
+do $$
+declare t record; r text;
+begin
+  for t in select c.oid::regclass as rel, c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+            where n.nspname = 'public' and c.relkind in ('r','p') and c.relrowsecurity loop
+    foreach r in array array['anon','authenticated'] loop
+      if not exists (select 1 from pg_policies p where p.schemaname = 'public' and p.tablename = t.relname
+                       and p.cmd in ('UPDATE','ALL') and (r = any (p.roles) or 'public' = any (p.roles))) then
+        execute format('revoke update on %s from %I', t.rel, r);
+      end if;
+      if not exists (select 1 from pg_policies p where p.schemaname = 'public' and p.tablename = t.relname
+                       and p.cmd in ('DELETE','ALL') and (r = any (p.roles) or 'public' = any (p.roles))) then
+        execute format('revoke delete on %s from %I', t.rel, r);
+      end if;
+      execute format('revoke references on %s from %I', t.rel, r);
+    end loop;
+  end loop;
+end $$;
 
 commit;
 

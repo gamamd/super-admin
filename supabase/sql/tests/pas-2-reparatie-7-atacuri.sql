@@ -65,6 +65,26 @@ reset role;
 set role authenticated;
 select pg_temp.t_err('D7 authenticated TRUNCATE orders', 'truncate public.orders');
 reset role;
+-- D4b/D4c (trecerea 2 independentă #2)
+insert into orders(id,workspace_id,order_number,customer_email,total_amount) values
+ ('0a200000-0000-0000-0000-000000000003','aaaaaaaa-0000-0000-0000-000000000001','G3','x@y.md',50);
+set role service_role;
+select pg_temp.t_ok('D4b pending→paid pe comandă nouă (flux plată)', 'update orders set payment_status=''paid'' where id=''0a200000-0000-0000-0000-000000000003''');
+select pg_temp.t_err('D4b comandă plătită (status new) nu mai schimbă email', 'update orders set customer_email=''evil@x'' where id=''0a200000-0000-0000-0000-000000000003''');
+select pg_temp.t_err('D4b comandă plătită (status new) nu mai schimbă totalul', 'update orders set total_amount=1 where id=''0a200000-0000-0000-0000-000000000003''');
+select pg_temp.t_err('D4b comandă plătită: paid → pending', 'update orders set payment_status=''pending'' where id=''0a200000-0000-0000-0000-000000000003''');
+select pg_temp.t_err('D4c id-ul comenzii înghețate nu se mută', 'update orders set id=gen_random_uuid() where id=''0a200000-0000-0000-0000-000000000001''');
+reset role;
+select pg_temp.t_eq('D7b anon: UPDATE/DELETE rămase pe tabele cu RLS fără politică de scriere', $q$select count(*)::text from information_schema.role_table_grants g
+ join pg_class c on c.relname=g.table_name and c.relnamespace='public'::regnamespace and c.relrowsecurity
+ where g.table_schema='public' and g.grantee='anon' and g.privilege_type in ('UPDATE','DELETE')
+   and not exists (select 1 from pg_policies p where p.schemaname='public' and p.tablename=g.table_name
+        and p.cmd in (g.privilege_type,'ALL') and ('anon'=any(p.roles) or 'public'=any(p.roles)))$q$, '0');
+set role anon;
+select pg_temp.t_err('D7b anon LOCK TABLE workspaces', 'lock table public.workspaces in access exclusive mode');
+select pg_temp.t_err('D7b anon LOCK TABLE products', 'lock table public.products in access exclusive mode');
+reset role;
+
 create table public.t_nou_rep7 (id int);
 select pg_temp.t_eq('D7 tabel nou: fără TRUNCATE implicit pentru anon', 'select has_table_privilege(''anon'',''public.t_nou_rep7'',''TRUNCATE'')::text', 'false');
 
