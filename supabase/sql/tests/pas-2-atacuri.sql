@@ -8,6 +8,7 @@ declare ok bool := false; begin begin execute q; exception when others then ok :
 insert into r(ok,t) values (ok, lbl||case when ok then '' else ' (a trecut, trebuia refuz)' end); end $f$;
 create function pg_temp.t_eq(lbl text, q text, exp text) returns void language plpgsql as $f$
 declare v text; begin begin execute q into v; insert into r(ok,t) values (v is not distinct from exp, lbl||' = '||coalesce(v,'null')||' (asteptat '||exp||')'); exception when others then insert into r(ok,t) values (false, lbl||' -> '||sqlerrm); end; end $f$;
+grant execute on function pg_temp.t_ok(text,text), pg_temp.t_err(text,text), pg_temp.t_eq(text,text,text) to public, service_role;
 -- date de test: A = gama, B = alt workspace
 insert into workspaces(id,name,slug) values ('aaaaaaaa-0000-0000-0000-000000000001','TEST A','test-a-rt'),('bbbbbbbb-0000-0000-0000-000000000002','TEST B','test-b-rt');
 insert into products(id,workspace_id,name,slug,price,ms_id,ms_type) values
@@ -97,9 +98,11 @@ select pg_temp.t_err('S5 modificare total dupa confirmare', 'update orders set t
 select pg_temp.t_eq('istoric status', 'select old_status||''->''||new_status from order_status_history where order_id=''0a000000-0000-0000-0000-000000000001''', 'new->confirmed');
 
 -- S10 stergere produs folosit
+select pg_temp.t_err('S10/N8 produs cu rezervare activa nu se sterge','delete from products where id=''a0000000-0000-0000-0000-0000000000a1''');
+select elibereaza_stoc('0a000000-0000-0000-0000-000000000001');
 delete from products where id='a0000000-0000-0000-0000-0000000000a1';
 select pg_temp.t_eq('S10 linia istorica ramane cu nume', 'select component_name||'':''||coalesce(component_id::text,''null'') from order_item_components where order_item_id=''01000000-0000-0000-0000-000000000001'' and component_name=''Balon''', 'Balon:null');
-select pg_temp.t_eq('elibereaza O1', 'select elibereaza_stoc(''0a000000-0000-0000-0000-000000000001'')', 'eliberat');
+select pg_temp.t_eq('elibereaza O1 (deja eliberat mai sus)', 'select elibereaza_stoc(''0a000000-0000-0000-0000-000000000001'')', 'nimic_de_eliberat');
 select pg_temp.t_eq('heliu eliberat', 'select reserved::int::text from stock_cache where product_id=''a0000000-0000-0000-0000-0000000000a2''', '0');
 
 -- S13 poze
