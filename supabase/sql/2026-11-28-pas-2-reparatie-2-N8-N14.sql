@@ -1,5 +1,5 @@
 -- Pasul 2 — reparația 2, după trecerea 3 a echipei roșii (N8–N12, N14). 28.11.2026.
--- Se rulează DUPĂ 2026-11-28-pas-2-reparatie-R1-R7.sql. Atacuri: tests/pas-2-reparatie-2-atacuri.sql.
+-- Se rulează DUPĂ 2026-11-28-pas-2-reparatie-1-R1-R7.sql. Atacuri: tests/pas-2-reparatie-2-atacuri.sql.
 -- Tranzacție, idempotentă. De rulat în Supabase SQL Editor, după aprobare.
 --
 -- N14: protecțiile nu mai merg pe lista de roluri refuzate, ci pe „allowlist”: singurul care poate scrie
