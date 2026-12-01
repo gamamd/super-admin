@@ -58,3 +58,19 @@ SQL: `supabase/sql/` (de rulat de Sergiu, după aprobare). Model: Opus.
   - 🟡 R6 `stock_cache.reserved` poate fi suprascris de un sync (`reserved = 0`) → trigger care păstrează `reserved`; sync-ul scrie doar `stock`.
   - 🟡 R7 `elibereaza_stoc` fără `order by product_id` (risc de deadlock cu sync în lot).
   - ❓ Decizii Sergiu: (a) după „eliberat”, o comandă restaurată nu mai poate fi rezervată — explicit sau permis; (b) pasul 5 inserează comanda ca „new”, apoi liniile, apoi schimbă statusul; (c) ruta de status nu eliberează stocul la anulare (de legat la pasul 5); (d) ștergerea unui workspace cu comenzi e blocată — dorit?
+
+## Reparații și retestare (28.11 și 01.12.2026)
+SQL: `supabase/sql/` — ordinea de rulare: schema → `2026-11-28-pas-2-reparatie-1-R1-R7` → `-2-N8-N14` → `-3-N15` → `-4-N16` → `-5-N17` → `-6-N19` → `2026-12-01-pas-2-reparatie-7-N20`. Teste: `supabase/sql/tests/` (harness local: `harness-local.sql`; la N1–N7 și N8–N14 se oprește RLS pe scheletul `orders`). Nimic aplicat în Supabase; fără 🛡.
+- Arhiva din 28.11 nu era în repo; a fost reconstruită din chatul „Tema site nou” și retestată: N1–N7 46/46 · N8–N14 34/34 · N15 17/17 · N16 12/12 · N17 21/21 · N19 27/27 · suita veche cu S10 adaptat la N8 74/74 · concurență 5 OK · N20 31/31.
+- Pass 8 făcut de autor (fără defecte noi) + două treceri independente (agent separat, 01.12.2026), fără 🔴:
+  - **N20 / D3 (condițional, înalt):** un rol extern cu `CREATE` pe `public` putea suprascrie `to_jsonb(order_items)` apelat de o funcție DEFINER → `revoke create on schema public` + `pg_catalog.to_jsonb`.
+  - **D4:** pe comandă înghețată se rescriau numărul, emailul, `user_id`, `created_at`, moneda, `id`, `payment_status` din `paid` → înghețate; comanda `paid` e înghețată chiar cu status „new”. Rămân libere (de confirmat): nume, telefon, adresă, livrare, `ms_order_id`, status.
+  - **D7/D7b:** `TRUNCATE` revocat pe tot `public` (și din drepturile implicite); `UPDATE/DELETE/REFERENCES` scoase de la anon/authenticated acolo unde nicio politică RLS nu le dă (altfel `LOCK TABLE` blochează checkout-ul din SQL direct).
+  - **D2:** ordinea alfabetică a fișierelor nu era cea de rulare → `R1-R7` redenumit `…reparatie-1-R1-R7.sql`.
+- **Reguli rămase pentru pasul 5 / operare:**
+  - D1: `service_role` își poate scrie `ALTER ROLE … SET` (persistent) → monitorizare `pg_db_role_setting` + runbook `alter role service_role reset all`.
+  - D5: `auth.uid()` citește GUC-ul `request.jwt.claim.sub` (setabil din SQL direct; PostgREST îl suprascrie) → statusul și autorul se pun doar din server.
+  - D6: deadlock `40P01` pe aceeași comandă → retry în aplicație (N13).
+  - `stock_cache.stock` acceptă `NaN`/negativ de la sync → sync-ul validează (pasul 3).
+  - `paid` → refunded/failed e blocat pe comandă înghețată: de permis explicit când apar astfel de statusuri.
+- Rămâne de verificat în Supabase real: vezi `02-teste-ramase.md`.
