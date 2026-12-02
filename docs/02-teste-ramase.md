@@ -47,3 +47,5 @@ Lucrul local din 17.06 s-a pierdut; refăcut direct în GitHub. Se testează pe 
 
 ## Pre-lansare
 Lista completă: [11-testare.md](proiecte/11-testare.md).
+
+- [x] 02.12.2026 — reparația 10: revocat grant-urile moarte ale rolului anon (9 tabele fără politici anon + INSERT pe categories/products/workspaces); verificat: anon încă citește products/categories/workspaces; checkout (INSERT orders) neatins. Migrare aplicată în producție: `pas_2_reparatie_10_anon_revoke`.
