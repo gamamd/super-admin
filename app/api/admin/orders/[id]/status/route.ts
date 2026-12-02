@@ -63,6 +63,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (error) {
     console.error('[orders/status]', error.code, error.message)
     if (error.code === '42501') return NextResponse.json({ error: 'Fără drepturi' }, { status: 403 })
+    if (error.code === 'ST409') return NextResponse.json({ error: 'Tranziție nepermisă' }, { status: 409 })
     return NextResponse.json({ error: 'Eroare la salvare' }, { status: 500 })
   }
   if (!data) return NextResponse.json({ error: 'Comandă inexistentă' }, { status: 404 })

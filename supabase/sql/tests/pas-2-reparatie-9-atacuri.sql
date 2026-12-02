@@ -31,19 +31,19 @@ select pg_temp.t_eq('A1 new→confirmed', $q$select public.set_order_status('0b9
 select pg_temp.t_eq('A2 →in_production', $q$select public.set_order_status('0b900000-0000-0000-0000-00000000000a','aaaaaaaa-0000-0000-0000-000000000091','in_production','bbbbbbbb-0000-0000-0000-000000000001')$q$, 'in_production');
 select pg_temp.t_eq('A3 →shipped', $q$select public.set_order_status('0b900000-0000-0000-0000-00000000000a','aaaaaaaa-0000-0000-0000-000000000091','shipped','bbbbbbbb-0000-0000-0000-000000000001')$q$, 'shipped');
 select pg_temp.t_eq('A4 →delivered', $q$select public.set_order_status('0b900000-0000-0000-0000-00000000000a','aaaaaaaa-0000-0000-0000-000000000091','delivered','bbbbbbbb-0000-0000-0000-000000000001')$q$, 'delivered');
-select pg_temp.t_eq('A5 →cancelled', $q$select public.set_order_status('0b900000-0000-0000-0000-00000000000a','aaaaaaaa-0000-0000-0000-000000000091','cancelled','bbbbbbbb-0000-0000-0000-000000000001')$q$, 'cancelled');
-select pg_temp.t_eq('A6 același status din nou întoarce statusul', $q$select public.set_order_status('0b900000-0000-0000-0000-00000000000a','aaaaaaaa-0000-0000-0000-000000000091','cancelled','bbbbbbbb-0000-0000-0000-000000000001')$q$, 'cancelled');
+select pg_temp.t_err('A5 delivered e terminal: →cancelled refuzat (reparația 11)', $q$select public.set_order_status('0b900000-0000-0000-0000-00000000000a','aaaaaaaa-0000-0000-0000-000000000091','cancelled','bbbbbbbb-0000-0000-0000-000000000001')$q$);
+select pg_temp.t_err('A6 același status refuzat (reparația 11)', $q$select public.set_order_status('0b900000-0000-0000-0000-00000000000a','aaaaaaaa-0000-0000-0000-000000000091','delivered','bbbbbbbb-0000-0000-0000-000000000001')$q$);
 select pg_temp.t_eq('A7 „new” se poate seta înapoi', $q$select public.set_order_status('0b900000-0000-0000-0000-00000000000c','aaaaaaaa-0000-0000-0000-000000000091','confirmed','bbbbbbbb-0000-0000-0000-000000000001')$q$, 'confirmed');
 select pg_temp.t_eq('A8 …→new', $q$select public.set_order_status('0b900000-0000-0000-0000-00000000000c','aaaaaaaa-0000-0000-0000-000000000091','new','bbbbbbbb-0000-0000-0000-000000000001')$q$, 'new');
 reset role;
-select pg_temp.t_eq('A9 istoric comanda A1: exact 5 rânduri (fără duplicate, fără rând la același status)',
- $q$select count(*)::text from order_status_history where order_id='0b900000-0000-0000-0000-00000000000a'$q$, '5');
-select pg_temp.t_eq('A10 toate cele 5 au changed_by = U1',
- $q$select count(*)::text from order_status_history where order_id='0b900000-0000-0000-0000-00000000000a' and changed_by='bbbbbbbb-0000-0000-0000-000000000001'$q$, '5');
+select pg_temp.t_eq('A9 istoric comanda A1: exact 4 rânduri (fără duplicate, fără rând la același status)',
+ $q$select count(*)::text from order_status_history where order_id='0b900000-0000-0000-0000-00000000000a'$q$, '4');
+select pg_temp.t_eq('A10 toate cele 4 au changed_by = U1',
+ $q$select count(*)::text from order_status_history where order_id='0b900000-0000-0000-0000-00000000000a' and changed_by='bbbbbbbb-0000-0000-0000-000000000001'$q$, '4');
 select pg_temp.t_eq('A11 lanțul de tranziții e complet (comparat sortat; changed_at e identic în aceeași tranzacție)',
  $q$select string_agg(old_status||'>'||new_status, ',' order by old_status||'>'||new_status) from order_status_history where order_id='0b900000-0000-0000-0000-00000000000a'$q$,
- 'confirmed>in_production,delivered>cancelled,in_production>shipped,new>confirmed,shipped>delivered');
-select pg_temp.t_eq('A12 statusul final în orders = cancelled', $q$select status from orders where id='0b900000-0000-0000-0000-00000000000a'$q$, 'cancelled');
+ 'confirmed>in_production,in_production>shipped,new>confirmed,shipped>delivered');
+select pg_temp.t_eq('A12 statusul final în orders = delivered', $q$select status from orders where id='0b900000-0000-0000-0000-00000000000a'$q$, 'delivered');
 select pg_temp.t_eq('A13 comanda A2: confirmed apoi new = 2 rânduri', $q$select count(*)::text from order_status_history where order_id='0b900000-0000-0000-0000-00000000000c'$q$, '2');
 
 -- B. actor nepermis: nimic nu se schimbă, nimic nu intră în istoric
@@ -117,6 +117,7 @@ select pg_temp.t_eq('E5 …iar changed_by rămâne null', $q$select coalesce(cha
 select set_config('app.status_actor','', true);
 
 -- F. umbrire prin pg_temp + search_path manipulat: autorizarea se face pe tabelele reale
+update public.orders set status='shipped' where id='0b900000-0000-0000-0000-00000000000d';  -- A3 era delivered (E4); aduce-o la un status din care anularea e permisă (reparația 11)
 set local role service_role;
 set local search_path = pg_temp, public;
 create temp table user_roles (like public.user_roles including all);
@@ -134,7 +135,7 @@ drop table if exists pg_temp.orders, pg_temp.user_roles, pg_temp.order_status_hi
 insert into public.orders(id,workspace_id,order_number,customer_email,total_amount) values ('0b900000-0000-0000-0000-00000000000e','aaaaaaaa-0000-0000-0000-000000000091','A4','e@x.md',10);
 update public.orders set payment_status='paid' where id='0b900000-0000-0000-0000-00000000000e';
 set local role service_role;
-select pg_temp.t_eq('G1 comandă plătită: shipped trece', $q$select public.set_order_status('0b900000-0000-0000-0000-00000000000e','aaaaaaaa-0000-0000-0000-000000000091','shipped','bbbbbbbb-0000-0000-0000-000000000001')$q$, 'shipped');
+select pg_temp.t_eq('G1 comandă plătită: confirmed trece', $q$select public.set_order_status('0b900000-0000-0000-0000-00000000000e','aaaaaaaa-0000-0000-0000-000000000091','confirmed','bbbbbbbb-0000-0000-0000-000000000001')$q$, 'confirmed');
 select pg_temp.t_eq('G2 comandă plătită: cancelled trece', $q$select public.set_order_status('0b900000-0000-0000-0000-00000000000e','aaaaaaaa-0000-0000-0000-000000000091','cancelled','bbbbbbbb-0000-0000-0000-000000000001')$q$, 'cancelled');
 select pg_temp.t_err('G3 totalul rămâne înghețat', $q$update public.orders set total_amount=1 where id='0b900000-0000-0000-0000-00000000000e'$q$);
 reset role;

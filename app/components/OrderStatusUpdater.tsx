@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { canTransition } from '@/lib/order-status'
 
 const STATUSES = [
   { value: 'new', label: 'Nouă', color: '#fef3c7', text: '#92400e' },
@@ -39,6 +40,7 @@ export default function OrderStatusUpdater({ orderId, currentStatus }: { orderId
       setErr(
         code === 401 ? 'Sesiunea a expirat. Reîncarcă pagina și autentifică-te din nou.'
         : code === 404 ? 'Comanda nu e în workspace-ul activ. Reîncarcă pagina.'
+        : code === 409 ? 'Schimbarea de status nu e permisă din starea curentă. Reîncarcă pagina.'
         : code === 403 ? 'Nu ai drepturi pentru această acțiune.'
         : 'Statusul nu s-a salvat. Încearcă din nou.'
       )
@@ -69,8 +71,9 @@ export default function OrderStatusUpdater({ orderId, currentStatus }: { orderId
           <button
             key={s.value}
             onClick={() => updateStatus(s.value)}
-            disabled={loading || s.value === status}
+            disabled={loading || !canTransition(status, s.value)}
             className="w-full py-3 text-sm font-medium transition-opacity hover:opacity-80 disabled:opacity-40"
+            title={s.value === status ? 'Status curent' : canTransition(status, s.value) ? undefined : 'Tranziție nepermisă din statusul curent'}
             style={{
               background: s.value === status ? s.color : "var(--background)",
               color: s.value === status ? s.text : "var(--text-secondary)",
