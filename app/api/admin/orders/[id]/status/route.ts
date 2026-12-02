@@ -5,7 +5,7 @@ import { getAdminContext, getCurrentUser } from '@/lib/tenant'
 // Schimbarea statusului unei comenzi — doar pe server (înlocuiește update-ul anon din browser).
 // Acces: utilizator logat cu rol (super_admin / admin / operator) în workspace-ul activ;
 // comanda trebuie să aparțină acelui workspace.
-const STATUSES = ['new', 'confirmed', 'in_productie', 'expediat', 'livrat', 'anulat'] as const
+const STATUSES = ['new', 'confirmed', 'in_production', 'shipped', 'delivered', 'cancelled'] as const
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 function sameOrigin(request: NextRequest): boolean {

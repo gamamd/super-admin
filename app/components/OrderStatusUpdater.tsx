@@ -5,10 +5,10 @@ import { useState } from 'react'
 const STATUSES = [
   { value: 'new', label: 'Nouă', color: '#fef3c7', text: '#92400e' },
   { value: 'confirmed', label: 'Confirmată', color: '#dbeafe', text: '#1e40af' },
-  { value: 'in_productie', label: 'În producție', color: '#ede9fe', text: '#5b21b6' },
-  { value: 'expediat', label: 'Expediată', color: '#d1fae5', text: '#065f46' },
-  { value: 'livrat', label: 'Livrată', color: '#f0fdf4', text: '#14532d' },
-  { value: 'anulat', label: 'Anulată', color: '#fee2e2', text: '#991b1b' },
+  { value: 'in_production', label: 'În producție', color: '#ede9fe', text: '#5b21b6' },
+  { value: 'shipped', label: 'Expediată', color: '#d1fae5', text: '#065f46' },
+  { value: 'delivered', label: 'Livrată', color: '#f0fdf4', text: '#14532d' },
+  { value: 'cancelled', label: 'Anulată', color: '#fee2e2', text: '#991b1b' },
 ]
 
 export default function OrderStatusUpdater({ orderId, currentStatus }: { orderId: string, currentStatus: string }) {
