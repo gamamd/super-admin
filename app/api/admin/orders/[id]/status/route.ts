@@ -52,17 +52,19 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (typeof status !== 'string' || !(STATUSES as readonly string[]).includes(status)) {
     return NextResponse.json({ error: 'Status invalid' }, { status: 400 })
   }
-  const { data, error } = await supabaseAdmin
-    .from('orders')
-    .update({ status, updated_at: new Date().toISOString() })
-    .eq('id', id)
-    .eq('workspace_id', ctx.workspaceId)
-    .select('id, status')
-    .maybeSingle()
+  // Schimbarea trece prin funcția SQL set_order_status: verifică rolul actorului în workspace și lasă
+  // istoricul să rețină cine a schimbat statusul (order_status_history.changed_by).
+  const { data, error } = await supabaseAdmin.rpc('set_order_status', {
+    p_order_id: id,
+    p_workspace_id: ctx.workspaceId,
+    p_status: status,
+    p_actor_id: ctx.userId,
+  })
   if (error) {
-    console.error('[orders/status]', error.message)
+    console.error('[orders/status]', error.code, error.message)
+    if (error.code === '42501') return NextResponse.json({ error: 'Fără drepturi' }, { status: 403 })
     return NextResponse.json({ error: 'Eroare la salvare' }, { status: 500 })
   }
   if (!data) return NextResponse.json({ error: 'Comandă inexistentă' }, { status: 404 })
-  return NextResponse.json({ id: data.id, status: data.status })
+  return NextResponse.json({ id, status: data })
 }
