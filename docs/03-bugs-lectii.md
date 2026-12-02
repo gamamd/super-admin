@@ -7,12 +7,23 @@ Format (ca în `globos-sync`): pe eveniment — ce s-a schimbat, commit-uri, ce 
 
 - 🔴 (25.11.2026) Comenzile se creează încă din browser (cheia anon), cu totalul calculat în browser: limitate intermediar (total > 0, lungimi, valori tehnice puse de server), dar fără rate-limit și fără verificarea prețului → pasul 5 (comandă + preț pe server, apoi fără INSERT anon).
 - 🟠 (25.11.2026) Statusul comenzii: orice rol (inclusiv operator) trece din orice status în orice status. Istoricul există din pasul 2 (`order_status_history`); regulile de tranziție pe rol rămân ❓ de decis.
-- 🔴 (25.11.2026, existent dinainte) Statusuri nealiniate: baza (`orders_status_check`) acceptă `new, confirmed, in_production, shipped, delivered, cancelled, returned`, dar interfața și ruta `/api/admin/orders/[id]/status` folosesc `in_productie, expediat, livrat, anulat` → 4 din cele 6 opțiuni din admin dau „Eroare la salvare”. Propunere (2 fișiere: `OrderStatusUpdater.tsx` și `route.ts`): valorile din cod devin cele din bază, etichetele rămân în română; fără schimbare în DB. Aștept aprobarea lui Sergiu.
 - 🟠 (25.11.2026) Pasul 2, trecerea 2 a echipei roșii: cursă între INSERT de linie și `rezerva_stoc`, rezervare goală pe linie fără produs, plus 5 constatări 🟡 (TRUNCATE, istoric șters, scriere directă pe `stock_reservation`, `reserved` suprascris de sync, ordine la eliberare). SQL-ul rulat în producție nu e folosit încă de aplicație (risc 0 acum); reparație în migrare nouă înainte de pasul 5 → [teste/pas-2-schema-gama.md](teste/pas-2-schema-gama.md).
 - 🟡 (25.11.2026) Tabelul `products` e citibil public (inclusiv produse fără stoc și coloanele `ms_*`): de restrâns la pasul 4, odată ce site-ul citește doar prin `catalog_produse`.
-- 📝 (25.11.2026) Preview-urile Vercel au protecție (redirect la `vercel.com/login`): testul se face logat în Vercel sau direct pe producție, când schimbarea e compatibilă înapoi.
+- 📝 (25.11.2026) Preview-urile Vercel au protecție (redirect la `vercel.com/login`): testul se face logat în Vercel sau direct pe producție, când schimbarea e compatibilă înapoi. Pe preview, pagina publică se alege cu `?ws=<slug>` (cookie `preview_ws`, ex. `?ws=landing3`); fără el, rutele publice dau 404. Sesiunea de admin e per host: fiecare URL de preview cere login.
+- 🟡 (02.12.2026) Linkul „Vezi toate →” din dashboard duce la `/ro/admin/comenzi`, care nu are pagină de listă (există doar `[id]`) → 404. Nu are legătură cu statusurile.
 
 ## Rezolvate
+
+### Statusuri comenzi + „cine” în istoric (02.12.2026)
+- Ce s-a schimbat: (1) codul (`OrderStatusUpdater.tsx`, `status/route.ts`) folosește valorile din `orders_status_check` (`in_production, shipped, delivered, cancelled`); înainte, 4 din 6 statusuri dădeau „Eroare la salvare”. (2) Reparația 9: funcția SQL `set_order_status(order, workspace, status, actor)` (DEFINER, doar `service_role`), care verifică rolul actorului în workspace; ruta o apelează prin RPC; triggerul de istoric scrie `changed_by`.
+- Commit-uri: `6d76de9` (valorile de status), `c063551` (ruta prin funcție + fișierul SQL). Migrare aplicată în producție 02.12.2026 (`pas_2_reparatie_9_changed_by`), cu acordul lui Sergiu. În `main` din 02.12.2026.
+- Verificat: PG 17 local (58 teste, mutații, cursă cu 2 actori), producție în citire (ACL, triggere), preview Vercel (6 statusuri, istoric cu autor).
+- Neatins: regulile de tranziție între statusuri (rămân ❓), `returned` (în CHECK, neexpus în interfață), UPDATE direct pe `orders.status` pentru `service_role` (propus ca întărire opțională, nefăcut).
+- Lecții:
+  - Ruta de admin lucrează cu `service_role`, deci `auth.uid()` e null în triggere: „cine” se transmite explicit, printr-o funcție care verifică rolul, nu din triggerul însuși.
+  - Actorul trece printr-o setare locală tranzacției (`set_config(..., true)`), golită după update; falsificarea cere UPDATE pe `orders`, adică doar `service_role`. `auth.uid()` are prioritate; o valoare invalidă nu sparge triggerul.
+  - În teste: `now()` e identic în aceeași tranzacție (ordonarea după `changed_at` e instabilă); un tabel temporar cu același nume umbrește `public.<tabel>` pentru comenzile necalificate — se califică cu `public.` sau se șterge temp-ul.
+  - O funcție nouă executabilă de `service_role` schimbă testul N19 („nicio altă funcție”): testul se actualizează explicit, nu se relaxează în tăcere.
 
 ### Pasul 2: schema DB gama + RLS (25.11.2026)
 - Ce s-a schimbat: 11 tabele noi (`ms_folders`, `product_components`, `stock_cache`, `tags`, `product_tags`, `product_images`, `blocked_days`, `order_items`, `order_item_components`, `order_status_history`, `order_stock_reservations`), câmpuri noi pe `products` și `orders`, vederea `catalog_produse`, funcțiile `rezerva_stoc` / `elibereaza_stoc`, bucket `product-images`. Tot ce e nou: RLS activ, fără politici, fără drepturi pentru browser; doar serverul scrie și citește.
