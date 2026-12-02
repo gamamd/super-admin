@@ -28,8 +28,8 @@ insert into order_items(workspace_id,order_id,product_id,product_name,unit_price
 -- matricea de drepturi pe functii
 select pg_temp.t_eq('N19 service_role: EXECUTE pe rezerva_stoc', 'select has_function_privilege(''service_role'',''public.rezerva_stoc(uuid)'',''EXECUTE'')::text', 'true');
 select pg_temp.t_eq('N19 service_role: EXECUTE pe elibereaza_stoc', 'select has_function_privilege(''service_role'',''public.elibereaza_stoc(uuid,text)'',''EXECUTE'')::text', 'true');
-select pg_temp.t_eq('N19 service_role: nicio alta functie a pasului 2',
- 'select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname=''public'' and p.proname not in (''rezerva_stoc'',''elibereaza_stoc'') and has_function_privilege(''service_role'',p.oid,''EXECUTE'')', '0');
+select pg_temp.t_eq('N19 service_role: nicio alta functie a pasului 2 (în afară de set_order_status, reparația 9)',
+ 'select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname=''public'' and p.proname not in (''rezerva_stoc'',''elibereaza_stoc'',''set_order_status'') and has_function_privilege(''service_role'',p.oid,''EXECUTE'')', '0');
 select pg_temp.t_eq('N19 anon: nicio functie', 'select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname=''public'' and has_function_privilege(''anon'',p.oid,''EXECUTE'')', '0');
 select pg_temp.t_eq('N19 authenticated: nicio functie', 'select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname=''public'' and has_function_privilege(''authenticated'',p.oid,''EXECUTE'')', '0');
 
